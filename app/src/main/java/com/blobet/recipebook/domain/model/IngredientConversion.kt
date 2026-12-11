@@ -28,7 +28,7 @@ object IngredientConversion {
     private val metricUnitTokens = setOf(
         "g", "gram", "grams", "kg", "kilogram", "kilograms",
         "ml", "milliliter", "milliliters", "l", "liter", "liters",
-        "cl", "c", "cm", "mm",
+        "cl", "dl", "c", "cm", "mm",
     )
 
     private val imperialUnitTokens = setOf(
@@ -57,6 +57,8 @@ object IngredientConversion {
         "ml" to 1.0,
         "milliliter" to 1.0,
         "milliliters" to 1.0,
+        "cl" to 10.0,
+        "dl" to 100.0,
         "l" to 1000.0,
         "liter" to 1000.0,
         "liters" to 1000.0,

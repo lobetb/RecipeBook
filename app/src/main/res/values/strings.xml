@@ -21,7 +21,7 @@
     <string name="home_add_first_recipe">Tap + to add your first recipe</string>
     <string name="home_adjust_filters">Try adjusting your filters</string>
 
-    <string name="search_placeholder">Search recipes...</string>
+    <string name="search_placeholder">Search recipes or ingredients...</string>
     <string name="search">Search</string>
     <string name="clear_search">Clear search</string>
 
@@ -145,6 +145,7 @@
     <string name="restore_failed">Restore failed: %1$s</string>
     <string name="restore_cannot_open_source">Cannot open selected backup file.</string>
     <string name="restore_missing_db_entry">Backup archive does not contain the main database file.</string>
+    <string name="restore_invalid_backup">The selected file is not a valid RecipeBook backup. Your current recipes were not changed.</string>
     <string name="restore_mode_title">Restore mode</string>
     <string name="restore_mode_description">Choose how to apply this backup.</string>
     <string name="restore_mode_replace">Replace current database</string>

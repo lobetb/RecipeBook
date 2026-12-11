@@ -49,6 +49,46 @@ object RecipeParser {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * Cooking verbs as whole words (a word may continue, e.g. "add" -> "adding", but must start at
+     * a word boundary, so "add" no longer matches "caddie"). Includes French imperatives, which is
+     * how French recipe articles phrase their steps ("Faites fondre", "Incorporez"...).
+     */
+    private val instructionVerbRegex = Regex(
+        """(?<!\p{L})(mix|stir|bake|cook|add|heat|serve|boil|preheat|place|pour|cover|drain|grill|let|whisk|melt|combine|blend|chop|""" +
+            """mélanger|melanger|cuire|ajouter|chauffer|servir|faire bouillir|préchauffer|prechauffer|verser|couvrir|égoutter|egoutter|laisser|""" +
+            """faites|ajoutez|incorporez|mélangez|melangez|fouettez|versez|pressez|chemisez|étalez|etalez|enfournez|beurrez|battez|""" +
+            """placez|réservez|reservez|coupez|émincez|emincez|épluchez|epluchez|salez|poivrez|servez|préchauffez|prechauffez|""" +
+            """déposez|deposez|répartissez|repartissez|égouttez|egouttez|laissez|couvrez|portez|remuez|hachez|râpez|rapez|""" +
+            """disposez|nappez|saupoudrez|démoulez|demoulez|tamisez|retirez|lavez|""" +
+            """mezclar|cocinar|anadir|añadir|calentar|hervir|precalentar|verter|cubrir|escurrir|freir|freír|hornear|batir|picar|cortar)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "Pour ce brownie, il vous faut :" style lines that introduce an ingredient list. */
+    private val ingredientLeadInRegex = Regex(
+        """(il\s+vous\s+faut|il\s+faut|vous\s+aurez\s+besoin|vous\s+avez\s+besoin|ingr[ée]dients|""" +
+            """you['’]?ll\s+need|you\s+will\s+need|you\s+need|ingredients|necesitas|necesitar[áa]s|ingredientes)[^:]{0,60}:\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Paragraphs that end an article's recipe ("À lire aussi :", "Read more"). */
+    private val articleStopRegex = Regex(
+        """^\s*(à|a)\s+lire\s+(aussi|également|egalement)|^\s*lire\s+aussi|^\s*voir\s+aussi|^\s*read\s+(more|also)|^\s*related|^\s*lee\s+también""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Outro lines like "Laissez-vous surprendre..." / "Régalez-vous !" / "Bon appétit". */
+    private val articleOutroRegex = Regex(
+        """^\s*(\p{L}+ez-vous\b|bon\s+app[ée]tit|enjoy\b|¡?buen\s+provecho)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val bylineRegex = Regex(
+        """^\s*(par|by|por)\s+.{2,80}(publié|publie|mis à jour|published|updated|publicado|\d{1,2}/\d{1,2}/\d{2,4})""",
+        RegexOption.IGNORE_CASE,
+    )
+
     data class ParseResult(
         val recipe: Recipe?,
         val error: String? = null,
@@ -630,19 +670,27 @@ object RecipeParser {
         val title = guessTitle(doc, root)
         if (title.isBlank()) return null
 
+        val ingredientLeadInList = findIngredientLeadInList(root)
         val ingredientLines = extractSectionLines(root, ingredientHeadings)
+            .ifEmpty { ingredientLeadInList?.let { listItemLines(it) }.orEmpty() }
             .ifEmpty { guessIngredientsWithoutHeading(root) }
-        val instructionLines = extractInstructionLines(root)
+        val instructionLines = extractInstructionLines(root, ingredientLeadInList)
 
         val ingredients = ingredientLines
             .mapIndexed { index, line -> IngredientParser.parse(line, index) }
             .filter { it.displayText().isNotBlank() }
         val instructions = instructionLines
 
-        val description = root.select("p")
+        val metaDescription = listOfNotNull(
+            doc.selectFirst("meta[name=description]")?.attr("content"),
+            doc.selectFirst("meta[property=og:description]")?.attr("content"),
+        )
+            .map { cleanHtml(it) }
+            .firstOrNull { it.length > 20 }
+        val description = metaDescription ?: root.select("p")
             .asSequence()
             .map { cleanHtml(it.text()) }
-            .firstOrNull { it.length > 40 }
+            .firstOrNull { it.length > 40 && !bylineRegex.containsMatchIn(it) }
             .orEmpty()
 
         val servings = extractServingsFromText(root.text()) ?: 4
@@ -804,7 +852,7 @@ object RecipeParser {
             .take(30)
     }
 
-    private fun extractInstructionLines(root: Element): List<String> {
+    private fun extractInstructionLines(root: Element, ingredientLeadInList: Element? = null): List<String> {
         val orderedStepsAfterHeading = extractOrderedStepsAfterInstructionHeading(root)
         if (orderedStepsAfterHeading.size >= 2) return orderedStepsAfterHeading.take(40)
 
@@ -813,6 +861,11 @@ object RecipeParser {
             .map { cleanHtml(it) }
             .filter { it.length > 8 }
         if (headingBased.size >= 2) return headingBased.take(40)
+
+        if (ingredientLeadInList != null) {
+            val articleSteps = extractArticleParagraphSteps(root, ingredientLeadInList)
+            if (articleSteps.isNotEmpty()) return articleSteps
+        }
 
         val stepParagraphs = root.select("p")
             .map { cleanHtml(it.text()) }
@@ -844,6 +897,69 @@ object RecipeParser {
             .map { cleanHtml(it) }
             .filter { text -> looksLikeInstruction(text) }
             .take(20)
+    }
+
+    private fun listItemLines(list: Element): List<String> =
+        list.select("li").map { cleanHtml(it.text()) }.filter { it.isNotBlank() }.take(30)
+
+    /**
+     * Finds a list introduced by a lead-in such as "Pour ce brownie au citron, il vous faut :".
+     * Article-style recipes often have no "Ingrédients" heading, only this sentence.
+     */
+    private fun findIngredientLeadInList(root: Element): Element? {
+        for (lead in root.select("p, h2, h3, h4, strong")) {
+            val text = cleanHtml(lead.text()).trim()
+            if (text.isBlank() || text.length > 160 || !ingredientLeadInRegex.containsMatchIn(text)) continue
+
+            val anchor = if (lead.tagName() == "strong" && lead.parent()?.tagName() == "p") lead.parent()!! else lead
+            var next = anchor.nextElementSibling()
+            var hops = 0
+            while (next != null && hops < 3) {
+                val list = if (next.tagName() in setOf("ul", "ol")) next else next.selectFirst("ul, ol")
+                if (list != null && list.select("li").size >= 2) return list
+                next = next.nextElementSibling()
+                hops++
+            }
+        }
+        return null
+    }
+
+    /**
+     * Steps of an article-style recipe: the paragraphs that follow the ingredient list, in page
+     * order, each kept whole. Embeds and sub-headings are skipped; reading stops at an outro
+     * ("Laissez-vous..."), a "read also" block, or the next list. Intro paragraphs before the
+     * ingredients are never considered.
+     */
+    private fun extractArticleParagraphSteps(root: Element, ingredientList: Element): List<String> {
+        val flow = root.select("p, ul, ol, h1, h2, h3, h4, h5, h6")
+        val start = flow.indexOfFirst { it === ingredientList }
+        if (start < 0) return emptyList()
+
+        val steps = mutableListOf<String>()
+        for (element in flow.drop(start + 1)) {
+            if (element.parents().any { it.tagName() in setOf("blockquote", "figure", "li", "ul", "ol", "aside", "nav") }) continue
+
+            when (element.tagName()) {
+                "ul", "ol" -> if (steps.isNotEmpty()) break
+                "p" -> {
+                    val text = cleanHtml(element.text()).trim()
+                    if (text.isBlank()) continue
+                    if (articleStopRegex.containsMatchIn(text)) break
+                    if (articleOutroRegex.containsMatchIn(text)) {
+                        if (steps.isNotEmpty()) break else continue
+                    }
+                    if (text.length >= 12 && instructionVerbRegex.containsMatchIn(text)) {
+                        steps.add(text)
+                        if (steps.size >= 20) break
+                    } else if (steps.isNotEmpty()) {
+                        break
+                    }
+                }
+                // Sub-headings ("Un nouvel incontournable ?") sit between ingredients and steps.
+                else -> continue
+            }
+        }
+        return steps
     }
 
     private fun extractOrderedStepsAfterInstructionHeading(root: Element): List<String> {
@@ -972,14 +1088,7 @@ object RecipeParser {
         if (lower.contains("copyright")) return false
         if (lower.contains(" recipes") && text.length < 60) return false
 
-        val hasVerbCue = listOf(
-            "mix", "stir", "bake", "cook", "add", "heat", "serve", "boil", "preheat",
-            "place", "pour", "cover", "drain", "grill", "let",
-            "mélanger", "melanger", "cuire", "ajouter", "chauffer", "servir", "faire bouillir",
-            "préchauffer", "prechauffer", "verser", "couvrir", "égoutter", "egoutter", "laisser",
-            "mezclar", "cocinar", "anadir", "añadir", "calentar", "hervir", "precalentar",
-            "verter", "cubrir", "escurrir", "servir", "freir", "freír", "hornear", "batir", "picar", "cortar"
-        ).any { cue -> lower.contains(cue) }
+        val hasVerbCue = instructionVerbRegex.containsMatchIn(lower)
         val hasStepPrefix = Regex(
             """^(step\s*\d+|etape\s*\d+|étape\s*\d+|paso\s*\d+|\d+\s*[-).])""",
             RegexOption.IGNORE_CASE,

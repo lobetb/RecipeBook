@@ -22,11 +22,16 @@ interface RecipeDao {
     @Query("SELECT * FROM recipes WHERE isFavorite = 1 ORDER BY updatedAt DESC")
     fun getFavoriteRecipes(): Flow<List<RecipeWithDetails>>
 
+    /** Matches the title, the description, or any ingredient name. */
     @Transaction
     @Query("""
-        SELECT * FROM recipes 
-        WHERE title LIKE '%' || :query || '%' 
+        SELECT * FROM recipes
+        WHERE title LIKE '%' || :query || '%'
         OR description LIKE '%' || :query || '%'
+        OR EXISTS (
+            SELECT 1 FROM ingredients i
+            WHERE i.recipeId = recipes.id AND i.name LIKE '%' || :query || '%'
+        )
         ORDER BY updatedAt DESC
     """)
     fun searchRecipes(query: String): Flow<List<RecipeWithDetails>>
@@ -88,12 +93,4 @@ interface RecipeDao {
 
     @Query("UPDATE recipes SET isFavorite = :isFavorite, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateFavoriteStatus(id: Long, isFavorite: Boolean, updatedAt: Long = System.currentTimeMillis())
-
-    @Query("""
-        SELECT DISTINCT r.* FROM recipes r
-        INNER JOIN ingredients i ON r.id = i.recipeId
-        WHERE i.name LIKE '%' || :ingredientQuery || '%'
-        ORDER BY r.updatedAt DESC
-    """)
-    fun searchByIngredient(ingredientQuery: String): Flow<List<RecipeWithDetails>>
 }

@@ -21,7 +21,7 @@
     <string name="home_add_first_recipe">Pulsa + para añadir tu primera receta</string>
     <string name="home_adjust_filters">Prueba a ajustar tus filtros</string>
 
-    <string name="search_placeholder">Buscar recetas...</string>
+    <string name="search_placeholder">Buscar recetas o ingredientes...</string>
     <string name="search">Buscar</string>
     <string name="clear_search">Borrar búsqueda</string>
 
@@ -160,6 +160,7 @@ Idioma: %6$s
     <string name="restore_failed">Error en la restauración: %1$s</string>
     <string name="restore_cannot_open_source">No se puede abrir el archivo de copia seleccionado.</string>
     <string name="restore_missing_db_entry">El archivo de copia no contiene la base de datos principal.</string>
+    <string name="restore_invalid_backup">El archivo seleccionado no es una copia válida de RecipeBook. Tus recetas actuales no se han modificado.</string>
     <string name="restore_mode_title">Modo de restauración</string>
     <string name="restore_mode_description">Elige cómo aplicar esta copia de seguridad.</string>
     <string name="restore_mode_replace">Reemplazar base de datos actual</string>

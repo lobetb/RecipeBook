@@ -1,5 +1,7 @@
 package com.blobet.recipebook.data.repository
 
+import androidx.room.withTransaction
+import com.blobet.recipebook.data.local.RecipeDatabase
 import com.blobet.recipebook.data.local.dao.IngredientDao
 import com.blobet.recipebook.data.local.dao.RecipeDao
 import com.blobet.recipebook.data.local.dao.TagDao
@@ -14,6 +16,7 @@ import javax.inject.Singleton
 
 @Singleton
 class RecipeRepository @Inject constructor(
+    private val database: RecipeDatabase,
     private val recipeDao: RecipeDao,
     private val ingredientDao: IngredientDao,
     private val tagDao: TagDao,
@@ -32,12 +35,6 @@ class RecipeRepository @Inject constructor(
 
     fun searchRecipes(query: String): Flow<List<Recipe>> {
         return recipeDao.searchRecipes(query).map { list ->
-            list.map { it.toDomainModel() }
-        }
-    }
-
-    fun searchByIngredient(query: String): Flow<List<Recipe>> {
-        return recipeDao.searchByIngredient(query).map { list ->
             list.map { it.toDomainModel() }
         }
     }
@@ -71,7 +68,8 @@ class RecipeRepository @Inject constructor(
         return recipeDao.getRecipeByTitleOnce(normalizedTitle)?.toDomainModel()
     }
 
-    suspend fun saveRecipe(recipe: Recipe): Long {
+    /** Saves the recipe with its ingredients and tags in one transaction: all or nothing. */
+    suspend fun saveRecipe(recipe: Recipe): Long = database.withTransaction {
         val now = System.currentTimeMillis()
         val recipeEntity = recipe.toEntity().copy(updatedAt = now)
 
@@ -101,7 +99,7 @@ class RecipeRepository @Inject constructor(
             tagDao.insertRecipeTagCrossRef(RecipeTagCrossRef(recipeId, tagId))
         }
 
-        return recipeId
+        recipeId
     }
 
     suspend fun deleteRecipe(id: Long) {

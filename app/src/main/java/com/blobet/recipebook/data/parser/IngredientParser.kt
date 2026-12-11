@@ -30,7 +30,26 @@ object IngredientParser {
         "pizca", "pizcas", "rebanada", "rebanadas",
         "diente", "dientes", "rama", "ramas",
         "lata", "latas", "frasco", "frascos", "paquete", "paquetes",
+        // French
+        "cl", "dl", "càs", "càc", "cs",
+        "pincée", "pincées", "pincee", "pincees",
+        "sachet", "sachets", "gousse", "gousses", "tranche", "tranches",
+        "botte", "bottes", "brin", "brins", "boîte", "boîtes", "boite", "boites",
+        "pot", "pots", "verre", "verres", "feuille", "feuilles",
+        "cuillère", "cuillères", "cuillere", "cuilleres",
     )
+
+    /**
+     * French spoon measures written as several words: "c. à s.", "c.à.c", "cuillère à soupe",
+     * "cuillères à café"... Normalized to "c. à s." (tablespoon) and "c. à c." (teaspoon).
+     */
+    private val FRENCH_SPOON_REGEX = Regex(
+        """^(?:c\.?\s*(?:à|a)\.?\s*|cuill[eè]res?\s+(?:à|a)\s+)(s\.?|soupe|c\.?|caf[eé])(?=\s|$)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "+ 15 ml" right after the first amount, as in "20 ml + 15 ml de jus de citron". */
+    private val ADDED_AMOUNT_REGEX = Regex("""^\+\s*(\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)\s*(\p{L}[\p{L}.]*)\s+""")
 
     // Matches fractions like "1/2", "3/4"
     private val FRACTION_REGEX = Regex("""(\d+)\s*/\s*(\d+)""")
@@ -58,10 +77,31 @@ object IngredientParser {
 
         // Try to extract unit
         var unit: String? = null
-        val firstWord = remaining.split(Regex("\\s+"), limit = 2).firstOrNull()?.lowercase() ?: ""
-        if (firstWord in UNITS) {
-            unit = firstWord
-            remaining = remaining.split(Regex("\\s+"), limit = 2).getOrNull(1)?.trim() ?: ""
+        val spoonMatch = FRENCH_SPOON_REGEX.find(remaining)
+        if (spoonMatch != null) {
+            val kind = spoonMatch.groupValues[1].lowercase()
+            unit = if (kind.startsWith("s")) "c. à s." else "c. à c."
+            remaining = remaining.substring(spoonMatch.range.last + 1).trim()
+        } else {
+            val firstWord = remaining.split(Regex("\\s+"), limit = 2).firstOrNull()?.lowercase() ?: ""
+            if (firstWord in UNITS) {
+                unit = when (firstWord) {
+                    "càs", "cs" -> "c. à s."
+                    "càc" -> "c. à c."
+                    else -> firstWord
+                }
+                remaining = remaining.split(Regex("\\s+"), limit = 2).getOrNull(1)?.trim() ?: ""
+            }
+        }
+
+        // "20 ml + 15 ml de jus de citron" -> 35 ml (only when both amounts use the same unit)
+        if (quantity != null && unit != null) {
+            val added = ADDED_AMOUNT_REGEX.find(remaining)
+            val addedQuantity = added?.let { parseQuantity(it.groupValues[1].replace(',', '.')) }
+            if (added != null && addedQuantity != null && added.groupValues[2].equals(unit, ignoreCase = true)) {
+                quantity = quantity + addedQuantity
+                remaining = remaining.substring(added.range.last + 1).trim()
+            }
         }
 
         // Handle "of" / "de" prefix (e.g., "2 cups of flour" -> name = "flour")
@@ -69,6 +109,8 @@ object IngredientParser {
             remaining = remaining.substring(3).trim()
         } else if (remaining.startsWith("de ", ignoreCase = true)) {
             remaining = remaining.substring(3).trim()
+        } else if (remaining.startsWith("d'", ignoreCase = true) || remaining.startsWith("d’", ignoreCase = true)) {
+            remaining = remaining.substring(2).trim()
         }
 
         return Ingredient(

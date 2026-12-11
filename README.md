@@ -1,5 +1,7 @@
 Source code of the Recipe Book app, available here : https://play.google.com/store/apps/details?id=com.blobet.recipebook
 
+Privacy policy: [PRIVACY.md](PRIVACY.md)
+
 
 Coded with OpenCode and Codex 5.3 model.
 

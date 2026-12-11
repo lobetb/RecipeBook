@@ -1,5 +1,6 @@
 package com.blobet.recipebook.ui.home
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,7 +42,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -58,13 +59,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.blobet.recipebook.R
 import com.blobet.recipebook.ui.components.RecipeCard
 import com.blobet.recipebook.ui.components.SearchBar
@@ -102,7 +102,7 @@ fun HomeScreen(
     onToggleKeepScreenOn: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showFilters by remember { mutableStateOf(false) }
@@ -236,7 +236,7 @@ fun HomeScreen(
                                 )
                             }
 
-                            Divider()
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_layout_options)) },
                                 onClick = {},
@@ -260,7 +260,7 @@ fun HomeScreen(
                                 )
                             }
 
-                            Divider()
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_settings)) },
                                 leadingIcon = {
@@ -326,7 +326,7 @@ fun HomeScreen(
                                 fabExpanded = false
                                 onAddRecipeClick()
                             },
-                            icon = { Icon(Icons.Default.MenuBook, contentDescription = null) },
+                            icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
                             text = { Text(stringResource(R.string.home_create_manually)) },
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         )
@@ -400,7 +400,7 @@ fun HomeScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = Icons.Default.MenuBook,
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
                                 contentDescription = null,
                                 modifier = Modifier.size(80.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
@@ -497,7 +497,7 @@ fun HomeScreen(
                                             }
                                         },
                                         leadingContent = {
-                                            Icon(Icons.Default.MenuBook, contentDescription = null)
+                                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
                                         },
                                         trailingContent = {
                                             IconButton(onClick = {

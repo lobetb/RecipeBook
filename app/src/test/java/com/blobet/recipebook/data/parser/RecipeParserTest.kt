@@ -1,5 +1,7 @@
 package com.blobet.recipebook.data.parser
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -219,5 +221,61 @@ class RecipeParserTest {
         assertTrue(recipe!!.instructions.size >= 12)
         assertTrue(recipe.instructions.first().contains("Émincez"))
         assertTrue(recipe.instructions.last().contains("Servez"))
+    }
+
+    /**
+     * News-style recipe article (e.g. Marmiton "actus"): no Recipe JSON-LD, no "Ingrédients" or
+     * "Préparation" headings. Ingredients follow an "il vous faut :" lead-in, steps are plain
+     * paragraphs after the list, and intro/outro paragraphs must not become steps.
+     */
+    @Test
+    fun parseHtml_articleWithIngredientLeadInAndParagraphSteps() {
+        val html = """
+            <html>
+              <head>
+                <title>Un cake au citron qui change tout</title>
+                <meta name="description" content="Un cake acidulé et moelleux, parfait pour le goûter.">
+              </head>
+              <body>
+                <nav><ul><li>Desserts</li><li>Plats</li></ul><p>Du caddie à l'assiette</p></nav>
+                <h1>Un cake au citron qui change tout</h1>
+                <p>par Jeanne Martin, publié le 18/07/2026 à 19:45</p>
+                <div class="paragraph"><p>Le cake est un classique du goûter que tout le monde connaît.</p></div>
+                <div class="paragraph"><p>Ici, le citron prend la place de la vanille pour un résultat plus frais et plus léger.</p></div>
+                <div class="paragraph">
+                  <p>Pour ce <strong>cake au citron</strong>, il vous faut : </p>
+                  <ul>
+                    <li>3 <strong>œufs</strong></li>
+                    <li>150 g de <strong>farine</strong></li>
+                    <li>100 g de <strong>sucre</strong></li>
+                    <li>1 citron</li>
+                  </ul>
+                  <p> </p>
+                </div>
+                <div class="block-embed">
+                  <blockquote class="instagram-media"><p>Une publication partagée par Jeanne (@jeanne)</p></blockquote>
+                </div>
+                <div class="paragraph"><h2>Un goûter réussi ?</h2></div>
+                <div class="paragraph"><p>Fouettez les œufs avec le sucre. Incorporez la farine puis le jus du citron.</p></div>
+                <div class="paragraph"><p>La pâte doit être lisse. Versez-la dans un moule beurré.</p></div>
+                <div class="paragraph"><p>Faites cuire 35 min dans un four préchauffé à 180 °C.</p></div>
+                <div class="paragraph"><p>Laissez-vous tenter par ce cake qui va devenir votre préféré !</p></div>
+                <div class="paragraph"><p>À lire aussi :</p><ul><li>Nos meilleurs cakes salés à préparer</li><li>Comment réussir un cake bien moelleux</li></ul></div>
+              </body>
+            </html>
+        """.trimIndent()
+
+        val recipe = RecipeParser.parseHtml(html, "https://example.com/cake").recipe
+
+        assertTrue(recipe != null)
+        recipe!!
+        assertEquals(4, recipe.ingredients.size)
+        assertTrue(recipe.ingredients.any { it.name.contains("œufs") })
+        assertEquals(3, recipe.instructions.size)
+        assertTrue(recipe.instructions[0].startsWith("Fouettez les œufs"))
+        assertTrue(recipe.instructions[2].startsWith("Faites cuire"))
+        assertFalse(recipe.instructions.any { it.contains("caddie") || it.contains("la place de la vanille") })
+        assertFalse(recipe.instructions.any { it.contains("Laissez-vous") || it.contains("publication") })
+        assertEquals("Un cake acidulé et moelleux, parfait pour le goûter.", recipe.description)
     }
 }

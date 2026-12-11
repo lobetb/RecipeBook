@@ -21,7 +21,7 @@
     <string name="home_add_first_recipe">Appuyez sur + pour ajouter votre première recette</string>
     <string name="home_adjust_filters">Essayez de modifier vos filtres</string>
 
-    <string name="search_placeholder">Rechercher des recettes...</string>
+    <string name="search_placeholder">Rechercher une recette ou un ingrédient...</string>
     <string name="search">Rechercher</string>
     <string name="clear_search">Effacer la recherche</string>
 
@@ -145,6 +145,7 @@
     <string name="restore_failed">Échec de la restauration : %1$s</string>
     <string name="restore_cannot_open_source">Impossible d\'ouvrir le fichier de sauvegarde sélectionné.</string>
     <string name="restore_missing_db_entry">L\'archive de sauvegarde ne contient pas le fichier principal de base de données.</string>
+    <string name="restore_invalid_backup">Le fichier sélectionné n\'est pas une sauvegarde RecipeBook valide. Vos recettes actuelles n\'ont pas été modifiées.</string>
     <string name="restore_mode_title">Mode de restauration</string>
     <string name="restore_mode_description">Choisissez comment appliquer cette sauvegarde.</string>
     <string name="restore_mode_replace">Remplacer la base actuelle</string>
